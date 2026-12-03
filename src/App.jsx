@@ -5,6 +5,16 @@ const fmt2    = n => isFinite(n)&&!isNaN(n) ? Math.round(n).toLocaleString("ko-K
 const fmtArea = n => isFinite(n)&&!isNaN(n) ? Number(n).toFixed(1) : "0.0";
 const todayStr= () => new Date().toLocaleDateString("ko-KR");
 
+const BLANK_RENT_ROWS = [
+  {name:"지하2층", 면적:0, 월세:0, 관리비:0, 보증금:0, 개선NI:0},
+  {name:"지하1층", 면적:0, 월세:0, 관리비:0, 보증금:0, 개선NI:0},
+  {name:"지상1층", 면적:0, 월세:0, 관리비:0, 보증금:0, 개선NI:0},
+  {name:"지상2층", 면적:0, 월세:0, 관리비:0, 보증금:0, 개선NI:0},
+  {name:"지상3층", 면적:0, 월세:0, 관리비:0, 보증금:0, 개선NI:0},
+  {name:"지상4층", 면적:0, 월세:0, 관리비:0, 보증금:0, 개선NI:0},
+  {name:"지상5층", 면적:0, 월세:0, 관리비:0, 보증금:0, 개선NI:0},
+];
+
 const BLANK = {
   propertyName:"새 매물", 매매금액:0, 취득세율:4.6,
   등기비용율:0.2, 등기비용수동:false, 등기비용수동값:0,
@@ -13,7 +23,8 @@ const BLANK = {
   공사기간개월:0, 예비비율:0, 공사비대출비율:0,
   월세관리비:0, 대출금리:4.0, 재매각금액:0, 대지면적:0,
   토지면적:0, 토지면적단위:"평", 공시지가2015:0, 공시지가2025:0,
-  pdf섹션임대:true, pdf섹션수익률:true, pdf섹션재매각:true, pdf섹션양도:true, pdf섹션공시지가:true,
+  임대료층목록:BLANK_RENT_ROWS,
+  pdf섹션임대:true, pdf섹션수익률:true, pdf섹션재매각:true, pdf섹션양도:true, pdf섹션공시지가:true, pdf섹션임대료개선:true,
   메모:"", 저장일:"",
 };
 const DEMO = {...BLANK,
@@ -23,6 +34,15 @@ const DEMO = {...BLANK,
   공사기간개월:12, 예비비율:20, 공사비대출비율:50,
   월세관리비:1132, 대출금리:4.0, 재매각금액:1300000, 대지면적:63.55,
   토지면적:63.55, 공시지가2015:8300000, 공시지가2025:22110000,
+  임대료층목록:[
+    {name:"지하2층", 면적:0,  월세:0,   관리비:0,  보증금:0,     개선NI:0},
+    {name:"지하1층", 면적:35, 월세:140, 관리비:35, 보증금:1400, 개선NI:4.0},
+    {name:"지상1층", 면적:29, 월세:290, 관리비:29, 보증금:2900, 개선NI:10.0},
+    {name:"지상2층", 면적:29, 월세:203, 관리비:29, 보증금:2030, 개선NI:7.0},
+    {name:"지상3층", 면적:29, 월세:203, 관리비:29, 보증금:2030, 개선NI:7.0},
+    {name:"지상4층", 면적:29, 월세:203, 관리비:29, 보증금:2030, 개선NI:7.0},
+    {name:"지상5층", 면적:20, 월세:140, 관리비:20, 보증금:1400, 개선NI:7.0},
+  ],
 };
 
 function calc(d) {
@@ -56,6 +76,23 @@ function calc(d) {
     월이자공사,이자합계,예비비,이자예비비,공사비대출,총투입,실투자,월이자운영,월수익,
     연임대,수익률원가,재매각수익률,대지평단가,양도차익,실투자수익률,
     m2,공시2015,공시2025,cagr,상승5:Math.pow(1+cagr,5)-1,상승10:Math.pow(1+cagr,10)-1};
+}
+
+function calcRent(floors) {
+  const list = floors||[];
+  let 면적합=0,월세합=0,관리비합=0,보증금합=0,개선월세합=0;
+  const rows = list.map(f=>{
+    const 면적=f.면적||0, 월세=f.월세||0, 관리비=f.관리비||0, 보증금=f.보증금||0, 개선NI=f.개선NI||0;
+    const NI = 면적>0 ? 월세/면적 : 0;
+    const 개선월세 = Math.round(개선NI*면적);
+    면적합+=면적; 월세합+=월세; 관리비합+=관리비; 보증금합+=보증금; 개선월세합+=개선월세;
+    return {...f, NI, 개선월세, 차이:개선월세-월세};
+  });
+  const 평균NI = 면적합>0 ? 월세합/면적합 : 0;
+  const 개선평균NI = 면적합>0 ? 개선월세합/면적합 : 0;
+  const 상승액 = 개선월세합-월세합;
+  const 상승률 = 월세합>0 ? 상승액/월세합 : 0;
+  return {rows,면적합,월세합,관리비합,보증금합,개선월세합,평균NI,개선평균NI,상승액,상승률};
 }
 
 const NI_S = {background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:6,color:"#1d4ed8",fontSize:13,textAlign:"right",padding:"4px 8px"};
@@ -131,9 +168,29 @@ export default function App() {
   const [sidebar,setSidebar]=useState(true);
   const [toast,setToast]=useState("");
   const [saving,setSaving]=useState(false);
+  const [bulkNI,setBulkNI]=useState("");
   const v=calc(d);
+  const rent=calcRent(d.임대료층목록);
   const upd=(k,val)=>setD(p=>({...p,[k]:val}));
   const showToast=m=>{setToast(m);setTimeout(()=>setToast(""),2800);};
+
+  const updRentRow=(idx,key,val)=>setD(p=>{
+    const rows=[...(p.임대료층목록||[])];
+    rows[idx]={...rows[idx],[key]:val};
+    return {...p,임대료층목록:rows};
+  });
+  const addRentRow=()=>setD(p=>({...p,임대료층목록:[...(p.임대료층목록||[]),{name:"새 층",면적:0,월세:0,관리비:0,보증금:0,개선NI:0}]}));
+  const delRentRow=idx=>setD(p=>({...p,임대료층목록:(p.임대료층목록||[]).filter((_,i)=>i!==idx)}));
+  const applyBulkNI=()=>{
+    const n=parseFloat(bulkNI);
+    if(isNaN(n)){showToast("❌ 목표 평당임대료를 입력하세요");return;}
+    setD(p=>({...p,임대료층목록:(p.임대료층목록||[]).map(r=>({...r,개선NI:n}))}));
+    showToast("✅ 전체 층에 목표 평당임대료 적용");
+  };
+  const applyRentToSchedule=()=>{
+    upd("월세관리비",Math.round(rent.개선월세합+rent.관리비합));
+    showToast("✅ 개선 임대료가 자금스케줄에 반영되었습니다");
+  };
 
   useEffect(()=>{
     try{const r=storage.get(LK);if(r)setList(JSON.parse(r.value));}catch{}
@@ -178,7 +235,7 @@ export default function App() {
     if(!inp.trim()||aiLoad)return;
     const um=inp.trim();setInp("");
     setMsgs(p=>[...p,{role:"user",content:um}]);setAiLoad(true);
-    const ctx=`매물:${d.propertyName}|매매${fmt2(d.매매금액)}만|담보대출${d.담보대출비율}%(${fmt2(v.담보대출)}만)|총투입${fmt2(v.총투입)}만|실투자${fmt2(v.실투자)}만|월수익${fmt2(v.월수익)}만|수익률${fmtPct(v.수익률원가)}|양도차익${fmt2(v.양도차익)}만|실투자수익률${fmtPct(v.실투자수익률)}|공시CAGR${fmtPct(v.cagr)}`;
+    const ctx=`매물:${d.propertyName}|매매${fmt2(d.매매금액)}만|담보대출${d.담보대출비율}%(${fmt2(v.담보대출)}만)|총투입${fmt2(v.총투입)}만|실투자${fmt2(v.실투자)}만|월수익${fmt2(v.월수익)}만|수익률${fmtPct(v.수익률원가)}|양도차익${fmt2(v.양도차익)}만|실투자수익률${fmtPct(v.실투자수익률)}|공시CAGR${fmtPct(v.cagr)}|평당임대료 현재${rent.평균NI.toFixed(1)}→개선${rent.개선평균NI.toFixed(1)}만/평|임대료 상승률${fmtPct(rent.상승률)}`;
     try{
       // ✅ 수정된 headers (Vercel 독립 배포용)
       const r=await fetch("https://api.anthropic.com/v1/messages",{
@@ -200,7 +257,7 @@ export default function App() {
       setMsgs(p=>[...p,{role:"assistant",content:j.content?.map(b=>b.text||"").join("")||"응답 오류"}]);
     }catch{setMsgs(p=>[...p,{role:"assistant",content:"오류가 발생했습니다. API 키를 확인해주세요."}]);}
     setAiLoad(false);
-  },[inp,aiLoad,d,v]);
+  },[inp,aiLoad,d,v,rent]);
 
   const genPDF=useCallback(()=>{
     const s=[];
@@ -233,6 +290,11 @@ export default function App() {
 <tr><td>총 투입금액</td><td>(${fmt2(v.총투입)}만원)</td></tr>
 <tr class="hl"><td>양도차익</td><td>${fmt2(v.양도차익)}만원</td></tr>
 <tr class="hl"><td>실투자금 대비 수익률</td><td>${fmtPct(v.실투자수익률)}</td></tr></table>`);
+    if(d.pdf섹션임대료개선&&rent.rows.some(r=>r.면적>0))s.push(`<h2>임대료 현황 및 개선안</h2><table>
+${rent.rows.filter(r=>r.면적>0||r.월세>0).map(r=>`<tr><td>${r.name} (${fmtArea(r.면적)}평)</td><td>${fmt2(r.월세)}만 → ${fmt2(r.개선월세)}만</td></tr>`).join("")}
+<tr><td>평당임대료 (현재→목표)</td><td>${rent.평균NI.toFixed(1)} → ${rent.개선평균NI.toFixed(1)}만/평</td></tr>
+<tr class="total"><td>월세합계 (현재→개선)</td><td>${fmt2(rent.월세합)}만 → ${fmt2(rent.개선월세합)}만</td></tr>
+<tr class="hl"><td>상승액 / 상승률</td><td>${fmt2(rent.상승액)}만 (${fmtPct(rent.상승률)})</td></tr></table>`);
     if(d.pdf섹션공시지가)s.push(`<h2>공시지가 추이 (2015→2025)</h2><table>
 <tr><td>토지면적</td><td>${fmtArea(d.토지면적)}${d.토지면적단위} (${v.m2.toFixed(2)}㎡)</td></tr>
 <tr><td>2015년 공시지가</td><td>${fmt2(d.공시지가2015)}원/㎡ → ${fmt2(v.공시2015)}만원</td></tr>
@@ -273,7 +335,7 @@ tr.hl td{background:#f0fdf4;font-weight:700;color:#16a34a}
     document.body.appendChild(a);a.click();
     setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url);},3000);
     showToast("✅ 다운로드 완료 — 파일 열고 Ctrl+P로 PDF 저장");
-  },[d,v]);
+  },[d,v,rent]);
 
   const C={card:{background:"#ffffff",borderRadius:12,padding:16,border:"1px solid #e2e8f0",boxShadow:"0 1px 3px rgba(15,23,42,.05)"}};
   const Note=({lbl,val,color="#64748b"})=><div style={{fontSize:11,color,marginLeft:170,marginBottom:7}}> ↳ {lbl}: <span style={{color:"#475569",fontFamily:"monospace"}}>{val}</span></div>;
@@ -320,7 +382,7 @@ tr.hl td{background:#f0fdf4;font-weight:700;color:#16a34a}
 
         <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
           <div style={{display:"flex",borderBottom:"1px solid #e2e8f0",flexShrink:0,background:"#ffffff"}}>
-            {[["schedule","📊 자금스케줄"],["chat","💬 AI 상담"],["pdf","📄 고객 보고서"]].map(([key,lbl])=>(
+            {[["schedule","📊 자금스케줄"],["rent","🏢 임대료개선"],["chat","💬 AI 상담"],["pdf","📄 고객 보고서"]].map(([key,lbl])=>(
               <button key={key} onClick={()=>setTab(key)} style={{padding:"9px 18px",border:"none",background:"transparent",color:tab===key?"#1d4ed8":"#94a3b8",borderBottom:tab===key?"2px solid #3b82f6":"2px solid transparent",fontSize:12,fontWeight:tab===key?600:400,cursor:"pointer"}}>{lbl}</button>))}
           </div>
 
@@ -465,6 +527,76 @@ tr.hl td{background:#f0fdf4;font-weight:700;color:#16a34a}
             </div>
           )}
 
+          {tab==="rent"&&(
+            <div style={{flex:1,overflow:"auto",padding:14}}>
+              <div style={{display:"flex",gap:7,marginBottom:14,flexWrap:"wrap"}}>
+                <Stat lbl="현재 평당임대료" val={`${rent.평균NI.toFixed(1)}만/평`}/>
+                <Stat lbl="개선 평당임대료" val={`${rent.개선평균NI.toFixed(1)}만/평`} accent/>
+                <Stat lbl="현재 월세합계" val={`${fmt2(rent.월세합)}만`}/>
+                <Stat lbl="개선 월세합계" val={`${fmt2(rent.개선월세합)}만`} note={rent.상승액>=0?"▲상승":"▼하락"}/>
+                <Stat lbl="상승액" val={`${fmt2(rent.상승액)}만`}/>
+                <Stat lbl="상승률" val={fmtPct(rent.상승률)} accent/>
+              </div>
+              <div style={C.card}>
+                <Sec>층별 임대료 현황 &amp; 개선안</Sec>
+                <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12,flexWrap:"wrap"}}>
+                  <span style={{fontSize:12,color:"#64748b"}}>일괄 목표 평당임대료</span>
+                  <input value={bulkNI} onChange={e=>setBulkNI(e.target.value.replace(/[^0-9.]/g,""))} placeholder="예: 7.0"
+                    style={{...PI_S,width:70}}/>
+                  <span style={{fontSize:11,color:"#94a3b8"}}>만/평</span>
+                  <button onClick={applyBulkNI} style={{padding:"5px 11px",background:"#eff6ff",border:"1px solid #bfdbfe",borderRadius:6,color:"#1d4ed8",fontSize:11,fontWeight:600,cursor:"pointer"}}>전체 층에 적용</button>
+                  <button onClick={addRentRow} style={{marginLeft:"auto",padding:"5px 11px",background:"linear-gradient(135deg,#1d4ed8,#1e40af)",border:"none",borderRadius:6,color:"#fff",fontSize:11,fontWeight:600,cursor:"pointer"}}>+ 층 추가</button>
+                </div>
+                <div style={{overflowX:"auto"}}>
+                <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:820}}>
+                  <thead>
+                    <tr style={{background:"#f8fafc",borderBottom:"1px solid #e2e8f0"}}>
+                      {["층","면적(평)","현재NI(만/평)","월세(만)","관리비(만)","보증금(만)","목표NI(만/평)","개선월세(만)","차이(만)",""].map((h,i)=>(
+                        <th key={i} style={{padding:"6px 6px",fontSize:11,color:"#64748b",fontWeight:600,textAlign:i===0?"left":"center",whiteSpace:"nowrap"}}>{h}</th>))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rent.rows.map((r,i)=>(
+                      <tr key={i} style={{borderBottom:"1px solid #f1f5f9"}}>
+                        <td style={{padding:"4px 6px"}}>
+                          <input value={r.name} onChange={e=>updRentRow(i,"name",e.target.value)}
+                            style={{background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:5,color:"#1e293b",fontSize:12,padding:"4px 6px",width:78}}/>
+                        </td>
+                        <td style={{padding:"4px 6px",textAlign:"center"}}><AreaField value={r.면적} onChange={val=>updRentRow(i,"면적",val)} width={68}/></td>
+                        <td style={{padding:"4px 6px",textAlign:"center",fontFamily:"monospace",color:"#64748b"}}>{r.NI.toFixed(1)}</td>
+                        <td style={{padding:"4px 6px",textAlign:"center"}}><IntField value={r.월세} onChange={val=>updRentRow(i,"월세",val)} width={70}/></td>
+                        <td style={{padding:"4px 6px",textAlign:"center"}}><IntField value={r.관리비} onChange={val=>updRentRow(i,"관리비",val)} width={64}/></td>
+                        <td style={{padding:"4px 6px",textAlign:"center"}}><IntField value={r.보증금} onChange={val=>updRentRow(i,"보증금",val)} width={76}/></td>
+                        <td style={{padding:"4px 6px",textAlign:"center"}}><AreaField value={r.개선NI} onChange={val=>updRentRow(i,"개선NI",val)} width={68}/></td>
+                        <td style={{padding:"4px 6px",textAlign:"center",fontFamily:"monospace",fontWeight:600,color:"#1d4ed8"}}>{fmt2(r.개선월세)}</td>
+                        <td style={{padding:"4px 6px",textAlign:"center",fontFamily:"monospace",fontWeight:600,color:r.차이>0?"#059669":r.차이<0?"#dc2626":"#94a3b8"}}>{r.차이>0?"+":""}{fmt2(r.차이)}</td>
+                        <td style={{padding:"4px 6px",textAlign:"center"}}>
+                          <button onClick={()=>delRentRow(i)} style={{background:"#fee2e2",border:"1px solid #fecaca",borderRadius:4,color:"#dc2626",cursor:"pointer",fontSize:11,width:20,height:20}}>✕</button>
+                        </td>
+                      </tr>))}
+                    <tr style={{background:"#eff6ff",fontWeight:700}}>
+                      <td style={{padding:"7px 6px",color:"#1d4ed8"}}>합계</td>
+                      <td style={{padding:"7px 6px",textAlign:"center",fontFamily:"monospace"}}>{fmtArea(rent.면적합)}</td>
+                      <td style={{padding:"7px 6px",textAlign:"center",fontFamily:"monospace"}}>{rent.평균NI.toFixed(1)}</td>
+                      <td style={{padding:"7px 6px",textAlign:"center",fontFamily:"monospace"}}>{fmt2(rent.월세합)}</td>
+                      <td style={{padding:"7px 6px",textAlign:"center",fontFamily:"monospace"}}>{fmt2(rent.관리비합)}</td>
+                      <td style={{padding:"7px 6px",textAlign:"center",fontFamily:"monospace"}}>{fmt2(rent.보증금합)}</td>
+                      <td style={{padding:"7px 6px",textAlign:"center",fontFamily:"monospace",color:"#1d4ed8"}}>{rent.개선평균NI.toFixed(1)}</td>
+                      <td style={{padding:"7px 6px",textAlign:"center",fontFamily:"monospace",color:"#1d4ed8"}}>{fmt2(rent.개선월세합)}</td>
+                      <td style={{padding:"7px 6px",textAlign:"center",fontFamily:"monospace",color:rent.상승액>=0?"#059669":"#dc2626"}}>{rent.상승액>0?"+":""}{fmt2(rent.상승액)}</td>
+                      <td/>
+                    </tr>
+                  </tbody>
+                </table>
+                </div>
+                <div style={{marginTop:14,display:"flex",justifyContent:"flex-end",gap:8}}>
+                  <button onClick={applyRentToSchedule} style={{padding:"9px 16px",background:"linear-gradient(135deg,#059669,#065f46)",border:"none",borderRadius:8,color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>📊 개선 임대료를 자금스케줄에 반영</button>
+                </div>
+                <div style={{fontSize:11,color:"#94a3b8",marginTop:8,lineHeight:1.6}}>※ 현재NI = 월세 ÷ 면적. 목표NI를 입력하면 개선월세(목표NI × 면적)가 자동 계산됩니다. "자금스케줄에 반영"을 누르면 개선 월세합계+관리비합계가 자금스케줄 탭의 ⑫월세+관리비 값으로 대체됩니다.</div>
+              </div>
+            </div>
+          )}
+
           {tab==="chat"&&(
             <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
               <div style={{flex:1,overflow:"auto",padding:14,display:"flex",flexDirection:"column",gap:10}}>
@@ -506,6 +638,7 @@ tr.hl td{background:#f0fdf4;font-weight:700;color:#16a34a}
                     <PChk lbl="3. 원가대비 수익률" k="pdf섹션수익률"/>
                     <PChk lbl="4. 재매각" k="pdf섹션재매각"/>
                     <PChk lbl="5. 양도차익" k="pdf섹션양도"/>
+                    <PChk lbl="임대료 현황 및 개선안" k="pdf섹션임대료개선"/>
                     <PChk lbl="공시지가 추이 (2015→2025)" k="pdf섹션공시지가"/>
                   </div>
                 </div>
