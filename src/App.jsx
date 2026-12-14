@@ -435,8 +435,7 @@ tr.hl td{background:#f0fdf4;font-weight:700;color:#16a34a}
                   <div style={{background:"#f8fafc",border:"1px dashed #cbd5e1",borderRadius:6,padding:"7px 10px",marginTop:6,fontSize:11,color:"#64748b",lineHeight:1.7}}>
                     <strong style={{color:"#0284c7"}}>ℹ️ 참고: 공사비 취득세 (총 투입금액에 미포함)</strong><br/>
                     대수선 : 공사비의 2.2%<br/>
-                    증축·신축 : 공사비의 3.16%<br/>
-                    <span style={{fontSize:10,color:"#94a3b8"}}>※ 실제 과세 여부는 세무사 확인 필요</span>
+                    증축·신축 : 공사비의 3.16%
                   </div>
                   <Divider/>
                   <SubSec color="#ea580c">⑦ 이자+예비비</SubSec>
