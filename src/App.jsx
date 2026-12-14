@@ -268,6 +268,7 @@ export default function App() {
 <tr><td>④ 중개수수료 (${d.중개수수료율}%)</td><td>${fmt2(v.중개수수료)}만원</td></tr>
 <tr><td>⑤ 담보대출 (${d.담보대출비율}%)</td><td>(${fmt2(v.담보대출)}만원)</td></tr>
 <tr><td>⑥ 공사비용 (연면적 ${fmtArea(d.연면적)}평${d.리모델링평당단가>0?` / 리모델링 ${fmt2(d.리모델링평당단가)}만/평`:""}${d.신축평당단가>0?` / 신축 ${fmt2(d.신축평당단가)}만/평`:""})</td><td>${fmt2(v.공사비용)}만원</td></tr>
+<tr><td colspan="2" style="text-align:left;font-family:inherit;font-weight:400;font-size:9px;color:#64748b">※ 참고(총 투입금액 미포함): 공사비 취득세 — 대수선 2.2%, 증축·신축 3.16%</td></tr>
 <tr><td>⑦ 이자+예비비 (${d.공사기간개월}개월 / 예비비 ${d.예비비율}%)</td><td>${fmt2(v.이자예비비)}만원</td></tr>
 <tr><td>⑧ 공사비대출 (${d.공사비대출비율}%)</td><td>(${fmt2(v.공사비대출)}만원)</td></tr>
 <tr><td>⑨ 보증금</td><td>(${fmt2(d.보증금)}만원)</td></tr>
@@ -431,6 +432,12 @@ tr.hl td{background:#f0fdf4;font-weight:700;color:#16a34a}
                   <Row label="🔨 리모델링" labelW={130}><IntField value={d.리모델링평당단가} onChange={val=>upd("리모델링평당단가",val)} width={80}/><Suf c="만/평 →"/><span style={{fontSize:12,fontWeight:600,color:"#0284c7",fontFamily:"monospace"}}>{fmt2(v.리모델링공사비)}만</span></Row>
                   <Row label="🏗️ 신축" labelW={130}><IntField value={d.신축평당단가} onChange={val=>upd("신축평당단가",val)} width={80}/><Suf c="만/평 →"/><span style={{fontSize:12,fontWeight:600,color:"#7c3aed",fontFamily:"monospace"}}>{fmt2(v.신축공사비)}만</span></Row>
                   <div style={{display:"flex",justifyContent:"space-between",marginBottom:4,paddingLeft:130}}><span style={{fontSize:11,color:"#64748b"}}>총 공사비용</span><span style={{fontSize:12,fontWeight:700,color:"#d97706",fontFamily:"monospace"}}>{fmt2(v.공사비용)}만원</span></div>
+                  <div style={{background:"#f8fafc",border:"1px dashed #cbd5e1",borderRadius:6,padding:"7px 10px",marginTop:6,fontSize:11,color:"#64748b",lineHeight:1.7}}>
+                    <strong style={{color:"#0284c7"}}>ℹ️ 참고: 공사비 취득세 (총 투입금액에 미포함)</strong><br/>
+                    대수선 : 공사비의 2.2%<br/>
+                    증축·신축 : 공사비의 3.16%<br/>
+                    <span style={{fontSize:10,color:"#94a3b8"}}>※ 실제 과세 여부는 세무사 확인 필요</span>
+                  </div>
                   <Divider/>
                   <SubSec color="#ea580c">⑦ 이자+예비비</SubSec>
                   <div style={{fontSize:11,color:"#64748b",marginBottom:7}}>(담보대출 {fmt2(v.담보대출)}만 + 공사비대출 {fmt2(v.공사비대출)}만) × {d.대출금리}% → 월이자 <strong style={{color:"#ea580c"}}>{fmt2(v.월이자공사)}만원</strong></div>
