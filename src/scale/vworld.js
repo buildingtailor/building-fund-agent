@@ -1,21 +1,43 @@
-// 브이월드(국토부 공간정보 오픈플랫폼) 조회 — 서버 전용 (API 키가 브라우저로 나가지 않게)
-// api/parcel.mjs(Vercel 함수)와 vite 개발 서버 미들웨어가 함께 쓴다. 밑줄 파일은 Vercel 라우트가 아니다.
+// 브이월드(국토부 공간정보 오픈플랫폼) 조회.
+// 브이월드는 해외·클라우드 서버 IP(Vercel 등)를 차단하므로 사용자 브라우저(한국 IP)에서 JSONP로 직접 호출한다.
+// 인증키는 등록한 서비스 URL(도메인)에서만 동작하는 웹용 키다. Node(테스트·스크립트)에서는 fetch를 쓴다.
+
+const TIMEOUT = 15000;
+let seq = 0;
+
+function jsonp(url) {
+  return new Promise((resolve, reject) => {
+    const cb = `__vw${Date.now().toString(36)}${seq++}`;
+    url.searchParams.set('callback', cb);
+    const s = document.createElement('script');
+    const done = () => { clearTimeout(t); delete window[cb]; s.remove(); };
+    const t = setTimeout(() => { done(); reject(new Error('브이월드 응답 시간 초과')); }, TIMEOUT);
+    window[cb] = data => { done(); resolve(data); };
+    const fail = () => { done(); reject(new Error('브이월드가 인증키를 거부했습니다 — 브이월드 인증키의 서비스 URL에 이 사이트 주소가 등록돼 있는지 확인하세요')); };
+    s.onerror = fail;
+    // 키·Referer 오류 응답은 콜백으로 감싸지 않은 JSON이라 콜백이 불리지 않는다
+    s.onload = () => setTimeout(() => { if (window[cb]) fail(); }, 0);
+    s.src = url.toString();
+    document.head.appendChild(s);
+  });
+}
+
 async function vw(base, params, KEY, DOMAIN) {
-  const u = new URL(base);
+  const u = new URL(base, typeof location !== 'undefined' ? location.href : undefined);
   for (const [k, v] of Object.entries({ key: KEY, domain: DOMAIN, format: 'json', ...params })) u.searchParams.set(k, v);
-  const headers = { Referer: DOMAIN, 'User-Agent': 'Mozilla/5.0 (building-fund-agent)' };
-  let res = await fetch(u, { headers, signal: AbortSignal.timeout(15000) }).catch(e => ({ ok: false, status: 0, err: e }));
-  if (!res.ok) {
-    // https가 막히면 http로 한 번 더
-    const h = new URL(u); h.protocol = 'http:';
-    const r2 = await fetch(h, { headers, signal: AbortSignal.timeout(15000) }).catch(e => ({ ok: false, status: 0, err: e }));
-    if (r2.ok) res = r2;
-    else {
-      const body = res.text ? (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120) : String(res.err?.cause?.code || res.err?.message || '');
-      throw new Error(`브이월드 응답 오류 ${res.status}/${r2.status} (${u.pathname}) ${body}`);
-    }
+  let data;
+  if (typeof document !== 'undefined') data = await jsonp(u);
+  else {
+    const res = await fetch(u, { signal: AbortSignal.timeout(TIMEOUT) });
+    if (!res.ok) throw new Error(`브이월드 응답 오류 ${res.status}`);
+    data = await res.json();
   }
-  return res.json();
+  const err = data?.response?.status === 'ERROR' && data.response.error;
+  if (err && err.code !== 'NOT_FOUND') {
+    const hint = /KEY|DOMAIN/i.test(err.code) ? ' — 브이월드 인증키의 서비스 URL에 이 사이트 주소가 등록돼 있는지 확인하세요' : '';
+    throw Object.assign(new Error(`브이월드 오류 ${err.code}${hint}`), { status: 502 });
+  }
+  return data;
 }
 
 function jimokOf(jibun = '') {
@@ -43,13 +65,14 @@ function ringArea(r) {
   return s / 2;
 }
 
-export async function lookupParcel(query, { key, domain = 'http://localhost' } = {}) {
+// host: 개발 서버에서는 '/vworld'(vite 프록시)를 넘긴다. ned API는 Referer가 등록 URL과 정확히 같아야 해서 localhost:포트에서는 거부된다.
+export async function lookupParcel(query, { key, domain = typeof location !== 'undefined' ? location.origin : 'http://localhost', host = 'https://api.vworld.kr' } = {}) {
   const KEY = key, DOMAIN = domain;
-  if (!KEY) throw Object.assign(new Error('VWORLD_API_KEY가 .env에 없습니다.'), { status: 500 });
+  if (!KEY) throw Object.assign(new Error('브이월드 인증키(VWORLD_API_KEY)가 설정되지 않았습니다.'), { status: 500 });
   let q = query.trim().replace(/\s+/g, ' ');
   if (!/^서울/.test(q)) q = '서울특별시 ' + q;
 
-  const geo = await vw('https://api.vworld.kr/req/address', {
+  const geo = await vw(host + '/req/address', {
     service: 'address', request: 'getcoord', type: 'parcel', refine: 'true', simple: 'false', crs: 'EPSG:5186', address: q,
   }, KEY, DOMAIN);
   const r = geo.response;
@@ -58,9 +81,9 @@ export async function lookupParcel(query, { key, domain = 'http://localhost' } =
   if (!pnu?.startsWith('11')) throw Object.assign(new Error(`서울시 필지만 지원합니다 (${r.refined.text})`), { status: 400 });
 
   const [lu, lc, cad] = await Promise.all([
-    vw('https://api.vworld.kr/ned/data/getLandUseAttr', { pnu, numOfRows: 200 }, KEY, DOMAIN),
-    vw('https://api.vworld.kr/ned/data/getLandCharacteristics', { pnu, numOfRows: 100 }, KEY, DOMAIN),
-    vw('https://api.vworld.kr/req/data', {
+    vw(host + '/ned/data/getLandUseAttr', { pnu, numOfRows: 200 }, KEY, DOMAIN),
+    vw(host + '/ned/data/getLandCharacteristics', { pnu, numOfRows: 100 }, KEY, DOMAIN),
+    vw(host + '/req/data', {
       service: 'data', request: 'GetFeature', data: 'LP_PA_CBND_BUBUN', attrFilter: `pnu:=:${pnu}`, geometry: 'true', crs: 'EPSG:5186',
     }, KEY, DOMAIN),
   ]);
@@ -72,7 +95,7 @@ export async function lookupParcel(query, { key, domain = 'http://localhost' } =
   const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
   const bbox = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   const M = 30; // 주변 필지 조회 범위(m)
-  const nb = await vw('https://api.vworld.kr/req/data', {
+  const nb = await vw(host + '/req/data', {
     service: 'data', request: 'GetFeature', data: 'LP_PA_CBND_BUBUN', geometry: 'true', crs: 'EPSG:5186', size: 1000,
     geomFilter: `BOX(${bbox[0] - M},${bbox[1] - M},${bbox[2] + M},${bbox[3] + M})`,
   }, KEY, DOMAIN);

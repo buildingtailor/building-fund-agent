@@ -14,14 +14,16 @@
 - **자금스케줄에 반영**: 연면적 → ⑥ 공사비용, 대지면적 → 재매각·공시지가 / **층별 면적 → 임대료 표**
 - 지번·옵션은 매물과 함께 저장됩니다
 
-코드: `src/scale/` (engine.js 계산, render.js 시트·도면, ScaleReview.jsx 탭) · `api/parcel.mjs` (브이월드 조회 서버 함수)
+코드: `src/scale/` (vworld.js 브이월드 조회, engine.js 계산, render.js 시트·도면, ScaleReview.jsx 탭)
+
+브이월드는 해외·클라우드 서버 IP(Vercel 포함)를 차단하므로, 조회는 사용자 브라우저에서 JSONP로 직접 합니다. 인증키는 빌드 때 페이지에 포함되며, 브이월드에 등록한 서비스 URL에서만 동작합니다. 토지이용·토지특성 API는 브라우저 Referer가 등록 URL과 같아야 해서 **Vercel 미리보기 주소에서는 조회가 실패**합니다(운영 주소에서만 동작). 로컬 개발 서버는 `/vworld` 프록시로 우회합니다.
 
 ### 환경변수
 
 | 이름 | 위치 | 설명 |
 |---|---|---|
-| `VWORLD_API_KEY` | Vercel 프로젝트 설정 · 로컬 `.env.local` | 브이월드 인증키 (서버 함수에서만 사용, 브라우저에 노출 안 됨) |
-| `VWORLD_DOMAIN` | 동일 | 인증키에 등록한 서비스 URL (예: `https://building-fund-agent.vercel.app`). 비우면 `http://localhost` |
+| `VWORLD_API_KEY` | Vercel 프로젝트 설정 · 로컬 `.env.local` | 브이월드 인증키 (빌드 때 페이지에 주입) |
+| `VWORLD_DOMAIN` | 동일 | 인증키에 등록한 서비스 URL (예: `https://building-fund-agent.vercel.app`, 로컬은 `http://localhost`). 비우면 현재 페이지 주소 |
 
 ## 개발
 
@@ -30,4 +32,4 @@ npm install
 npm run dev
 ```
 
-`npm run dev`에서도 `/api/parcel`이 동작합니다(vite 미들웨어). 테스트: `npm test` (서교동 392-14 · 역삼동 669-14 레퍼런스 비교).
+ 테스트: `npm test` (서교동 392-14 · 역삼동 669-14 레퍼런스 비교).

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useDeferredValue } from "react";
 import { classifyEdges, defaultOptions, computeScheme, resolveZone, PY } from "./engine.js";
+import { lookupParcel } from "./vworld.js";
 import { overviewSheet, drawingSheet, compareSheet, projectTitle } from "./render.js";
 import css from "./scale.css?raw";
 
@@ -31,9 +32,7 @@ export default function ScaleReview({ saved, onSave, onApplySchedule, onApplyRen
     try {
       let data = parcelCache.get(query.trim());
       if (!data) {
-        const res = await fetch("/api/parcel?q=" + encodeURIComponent(query.trim()));
-        data = await res.json().catch(() => ({ error: "서버 응답을 읽지 못했습니다 (API 함수 배포·환경변수 확인)" }));
-        if (!res.ok) throw new Error(data.error || "조회 실패");
+        data = await lookupParcel(query, { key: import.meta.env.VWORLD_API_KEY, domain: import.meta.env.VWORLD_DOMAIN || undefined, host: import.meta.env.DEV ? "/vworld" : undefined });
         parcelCache.set(query.trim(), data);
       }
       const edges = classifyEdges(data);
