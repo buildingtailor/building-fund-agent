@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
+import ScaleReview from "./scale/ScaleReview.jsx";
 
 const fmtPct  = v => (!v&&v!==0)||isNaN(v) ? "-" : (v*100).toFixed(2)+"%";
 const fmt2    = n => isFinite(n)&&!isNaN(n) ? Math.round(n).toLocaleString("ko-KR") : "-";
@@ -26,6 +27,7 @@ const BLANK = {
   임대료층목록:BLANK_RENT_ROWS,
   pdf섹션임대:true, pdf섹션수익률:true, pdf섹션재매각:true, pdf섹션양도:true, pdf섹션공시지가:true, pdf섹션임대료개선:true,
   메모:"", 저장일:"",
+  규모검토:null, // 신축 규모검토 {q, pnu, opts, plan}
 };
 const DEMO = {...BLANK,
   propertyName:"논현동 224-3", 매매금액:470000, 취득세율:4.6,
@@ -186,6 +188,19 @@ export default function App() {
     if(isNaN(n)){showToast("❌ 목표 평당임대료를 입력하세요");return;}
     setD(p=>({...p,임대료층목록:(p.임대료층목록||[]).map(r=>({...r,개선NI:n}))}));
     showToast("✅ 전체 층에 목표 평당임대료 적용");
+  };
+  // 신축 규모검토 → 자금스케줄·임대료 표 반영
+  const applyScaleToSchedule=f=>{
+    setD(p=>({...p,연면적:f.연면적,대지면적:f.대지면적,토지면적:f.토지면적,토지면적단위:f.토지면적단위,
+      propertyName:p.propertyName==="새 매물"?f._name:p.propertyName}));
+    setTab("schedule");
+    showToast(`✅ ${f._plan} 연면적 ${f.연면적}평 · 대지면적 ${f.대지면적}평 반영 — 신축 평당단가를 입력하세요`);
+  };
+  const applyScaleToRent=(rows,planName)=>{
+    if(!window.confirm(`임대료개선 표를 ${planName} 층별 전용면적(${rows.length}개 층)으로 바꿉니다.\n기존에 입력한 층별 월세·관리비·보증금은 지워집니다. 계속할까요?`))return;
+    setD(p=>({...p,임대료층목록:rows}));
+    setTab("rent");
+    showToast("✅ 층별 전용면적을 임대료 표에 반영했습니다");
   };
   const applyRentToSchedule=()=>{
     upd("월세관리비",Math.round(rent.개선월세합+rent.관리비합));
@@ -383,7 +398,7 @@ tr.hl td{background:#f0fdf4;font-weight:700;color:#16a34a}
 
         <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
           <div style={{display:"flex",borderBottom:"1px solid #e2e8f0",flexShrink:0,background:"#ffffff"}}>
-            {[["schedule","📊 자금스케줄"],["rent","🏢 임대료개선"],["chat","💬 AI 상담"],["pdf","📄 고객 보고서"]].map(([key,lbl])=>(
+            {[["schedule","📊 자금스케줄"],["scale","🏗️ 신축 규모검토"],["rent","🏢 임대료개선"],["chat","💬 AI 상담"],["pdf","📄 고객 보고서"]].map(([key,lbl])=>(
               <button key={key} onClick={()=>setTab(key)} style={{padding:"9px 18px",border:"none",background:"transparent",color:tab===key?"#1d4ed8":"#94a3b8",borderBottom:tab===key?"2px solid #3b82f6":"2px solid transparent",fontSize:12,fontWeight:tab===key?600:400,cursor:"pointer"}}>{lbl}</button>))}
           </div>
 
@@ -531,6 +546,11 @@ tr.hl td{background:#f0fdf4;font-weight:700;color:#16a34a}
                   style={{width:"100%",background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:7,color:"#1e293b",fontSize:13,padding:"9px 11px",resize:"vertical",outline:"none"}}/>
               </div>
             </div>
+          )}
+
+          {tab==="scale"&&(
+            <ScaleReview key={cid||"new"} saved={d.규모검토} onSave={s=>upd("규모검토",s)}
+              onApplySchedule={applyScaleToSchedule} onApplyRent={applyScaleToRent}/>
           )}
 
           {tab==="rent"&&(
