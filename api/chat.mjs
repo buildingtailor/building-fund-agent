@@ -59,6 +59,7 @@ export default async function handler(req, res) {
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return send(res, 502, { error: 'AI 인증 실패 — Anthropic 키를 확인하세요' });
     if (e instanceof Anthropic.RateLimitError) return send(res, 429, { error: '요청이 많습니다. 잠시 후 다시 시도해주세요' });
+    if (e instanceof Anthropic.APIError && /credit balance/i.test(e.message)) return send(res, 502, { error: 'Anthropic 계정 크레딧이 부족합니다 — console.anthropic.com의 Plans & Billing에서 충전이 필요합니다' });
     if (e instanceof Anthropic.APIError) return send(res, 502, { error: `AI 응답 오류 (${e.status ?? ''} ${e.error?.error?.message || e.message})`.slice(0, 300) });
     return send(res, 502, { error: 'AI 서버에 연결하지 못했습니다' });
   }
