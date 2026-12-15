@@ -156,8 +156,6 @@ const SK = id => `prop:${id}`;
 const LK = "prop-list-v1";
 const INIT_MSGS = [{role:"assistant",content:"안녕하세요! 빌딩 자금스케줄 AI 에이전트입니다. 🏢\n\n현재 매물의 자금 계획을 분석해드릴 수 있습니다.\n\n예시:\n• \"담보대출을 75%로 올리면 실투자금은?\"\n• \"이 매물 투자 가치 분석해줘\"\n• \"공시지가 상승률이 투자에 미치는 영향은?\""}];
 
-// ✅ Anthropic API 키 (Vercel 환경변수에서 불러옴)
-const API_KEY = import.meta.env.VITE_ANTHROPIC_API_KEY;
 
 export default function App() {
   const [list,setList]=useState([]);
@@ -252,25 +250,15 @@ export default function App() {
     setMsgs(p=>[...p,{role:"user",content:um}]);setAiLoad(true);
     const ctx=`매물:${d.propertyName}|매매${fmt2(d.매매금액)}만|담보대출${d.담보대출비율}%(${fmt2(v.담보대출)}만)|총투입${fmt2(v.총투입)}만|실투자${fmt2(v.실투자)}만|월수익${fmt2(v.월수익)}만|수익률${fmtPct(v.수익률원가)}|양도차익${fmt2(v.양도차익)}만|실투자수익률${fmtPct(v.실투자수익률)}|공시CAGR${fmtPct(v.cagr)}|평당임대료 현재${rent.평균NI.toFixed(1)}→개선${rent.개선평균NI.toFixed(1)}만/평|임대료 상승률${fmtPct(rent.상승률)}`;
     try{
-      // ✅ 수정된 headers (Vercel 독립 배포용)
-      const r=await fetch("https://api.anthropic.com/v1/messages",{
+      // AI 호출은 서버 함수(api/chat.mjs)가 처리한다 — API 키가 브라우저에 노출되지 않음
+      const r=await fetch("/api/chat",{
         method:"POST",
-        headers:{
-          "Content-Type":"application/json",
-          "x-api-key": API_KEY,
-          "anthropic-version": "2023-06-01",
-          "anthropic-dangerous-direct-browser-access": "true",
-        },
-        body:JSON.stringify({
-          model:"claude-sonnet-4-20250514",
-          max_tokens:1000,
-          system:`당신은 상업용 빌딩 중개 전문 AI입니다.\n데이터:${ctx}\n간결하고 실용적으로(400자이내)`,
-          messages:[{role:"user",content:um}]
-        })
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({message:um,context:ctx})
       });
-      const j=await r.json();
-      setMsgs(p=>[...p,{role:"assistant",content:j.content?.map(b=>b.text||"").join("")||"응답 오류"}]);
-    }catch{setMsgs(p=>[...p,{role:"assistant",content:"오류가 발생했습니다. API 키를 확인해주세요."}]);}
+      const j=await r.json().catch(()=>({}));
+      setMsgs(p=>[...p,{role:"assistant",content:r.ok?(j.text||"응답 오류"):`⚠ ${j.error||"응답 오류"}`}]);
+    }catch{setMsgs(p=>[...p,{role:"assistant",content:"오류가 발생했습니다. 잠시 후 다시 시도해주세요."}]);}
     setAiLoad(false);
   },[inp,aiLoad,d,v,rent]);
 
