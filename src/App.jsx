@@ -154,16 +154,12 @@ const storage = {
 
 const SK = id => `prop:${id}`;
 const LK = "prop-list-v1";
-const INIT_MSGS = [{role:"assistant",content:"안녕하세요! 빌딩 자금스케줄 AI 에이전트입니다. 🏢\n\n현재 매물의 자금 계획을 분석해드릴 수 있습니다.\n\n예시:\n• \"담보대출을 75%로 올리면 실투자금은?\"\n• \"이 매물 투자 가치 분석해줘\"\n• \"공시지가 상승률이 투자에 미치는 영향은?\""}];
 
 
 export default function App() {
   const [list,setList]=useState([]);
   const [cid,setCid]=useState(null);
   const [d,setD]=useState(BLANK);
-  const [msgs,setMsgs]=useState(INIT_MSGS);
-  const [inp,setInp]=useState("");
-  const [aiLoad,setAiLoad]=useState(false);
   const [tab,setTab]=useState("schedule");
   const [sidebar,setSidebar]=useState(true);
   const [toast,setToast]=useState("");
@@ -223,11 +219,11 @@ export default function App() {
   };
 
   const load=id=>{
-    try{const r=storage.get(SK(id));if(r){setD({...BLANK,...JSON.parse(r.value)});setCid(id);setTab("schedule");setMsgs(INIT_MSGS);showToast("📂 불러오기 완료");}}
+    try{const r=storage.get(SK(id));if(r){setD({...BLANK,...JSON.parse(r.value)});setCid(id);setTab("schedule");showToast("📂 불러오기 완료");}}
     catch{showToast("❌ 불러오기 실패");}
   };
 
-  const newProp=()=>{setD({...BLANK});setCid(null);setMsgs(INIT_MSGS);setTab("schedule");};
+  const newProp=()=>{setD({...BLANK});setCid(null);setTab("schedule");};
 
   const del=(id,e)=>{
     e.stopPropagation();
@@ -243,24 +239,6 @@ export default function App() {
       showToast("🗑️ 삭제 완료");
     }
   };
-
-  const sendMsg=useCallback(async()=>{
-    if(!inp.trim()||aiLoad)return;
-    const um=inp.trim();setInp("");
-    setMsgs(p=>[...p,{role:"user",content:um}]);setAiLoad(true);
-    const ctx=`매물:${d.propertyName}|매매${fmt2(d.매매금액)}만|담보대출${d.담보대출비율}%(${fmt2(v.담보대출)}만)|총투입${fmt2(v.총투입)}만|실투자${fmt2(v.실투자)}만|월수익${fmt2(v.월수익)}만|수익률${fmtPct(v.수익률원가)}|양도차익${fmt2(v.양도차익)}만|실투자수익률${fmtPct(v.실투자수익률)}|공시CAGR${fmtPct(v.cagr)}|평당임대료 현재${rent.평균NI.toFixed(1)}→개선${rent.개선평균NI.toFixed(1)}만/평|임대료 상승률${fmtPct(rent.상승률)}`;
-    try{
-      // AI 호출은 서버 함수(api/chat.mjs)가 처리한다 — API 키가 브라우저에 노출되지 않음
-      const r=await fetch("/api/chat",{
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({message:um,context:ctx})
-      });
-      const j=await r.json().catch(()=>({}));
-      setMsgs(p=>[...p,{role:"assistant",content:r.ok?(j.text||"응답 오류"):`⚠ ${j.error||"응답 오류"}`}]);
-    }catch{setMsgs(p=>[...p,{role:"assistant",content:"오류가 발생했습니다. 잠시 후 다시 시도해주세요."}]);}
-    setAiLoad(false);
-  },[inp,aiLoad,d,v,rent]);
 
   const genPDF=useCallback(()=>{
     const s=[];
@@ -386,7 +364,7 @@ tr.hl td{background:#f0fdf4;font-weight:700;color:#16a34a}
 
         <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
           <div style={{display:"flex",borderBottom:"1px solid #e2e8f0",flexShrink:0,background:"#ffffff"}}>
-            {[["schedule","📊 자금스케줄"],["scale","🏗️ 신축 규모검토"],["rent","🏢 임대료개선"],["chat","💬 AI 상담"],["pdf","📄 고객 보고서"]].map(([key,lbl])=>(
+            {[["schedule","📊 자금스케줄"],["scale","🏗️ 신축 규모검토"],["rent","🏢 임대료개선"],["pdf","📄 고객 보고서"]].map(([key,lbl])=>(
               <button key={key} onClick={()=>setTab(key)} style={{padding:"9px 18px",border:"none",background:"transparent",color:tab===key?"#1d4ed8":"#94a3b8",borderBottom:tab===key?"2px solid #3b82f6":"2px solid transparent",fontSize:12,fontWeight:tab===key?600:400,cursor:"pointer"}}>{lbl}</button>))}
           </div>
 
@@ -607,30 +585,6 @@ tr.hl td{background:#f0fdf4;font-weight:700;color:#16a34a}
                   <button onClick={applyRentToSchedule} style={{padding:"9px 16px",background:"linear-gradient(135deg,#059669,#065f46)",border:"none",borderRadius:8,color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>📊 개선 임대료를 자금스케줄에 반영</button>
                 </div>
                 <div style={{fontSize:11,color:"#94a3b8",marginTop:8,lineHeight:1.6}}>※ 현재NI = 월세 ÷ 면적. 목표NI를 입력하면 개선월세(목표NI × 면적)가 자동 계산됩니다. "자금스케줄에 반영"을 누르면 개선 월세합계+관리비합계가 자금스케줄 탭의 ⑫월세+관리비 값으로 대체됩니다.</div>
-              </div>
-            </div>
-          )}
-
-          {tab==="chat"&&(
-            <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
-              <div style={{flex:1,overflow:"auto",padding:14,display:"flex",flexDirection:"column",gap:10}}>
-                {msgs.map((m,i)=>(
-                  <div key={i} style={{display:"flex",justifyContent:m.role==="user"?"flex-end":"flex-start"}}>
-                    <div style={{maxWidth:"75%",padding:"10px 14px",background:m.role==="user"?"linear-gradient(135deg,#1d4ed8,#1e40af)":"#f1f5f9",border:`1px solid ${m.role==="user"?"#3b82f6":"#e2e8f0"}`,borderRadius:m.role==="user"?"17px 17px 4px 17px":"17px 17px 17px 4px",fontSize:13,lineHeight:1.6,color:m.role==="user"?"#fff":"#1e293b",whiteSpace:"pre-wrap"}}>
-                      {m.role==="assistant"&&<div style={{fontSize:10,color:"#1d4ed8",marginBottom:3,fontWeight:600}}>🤖 AI 에이전트</div>}
-                      {m.content}
-                    </div>
-                  </div>))}
-                {aiLoad&&<div style={{display:"flex"}}><div style={{padding:"10px 14px",background:"#f1f5f9",border:"1px solid #e2e8f0",borderRadius:"17px 17px 17px 4px"}}><div style={{display:"flex",gap:4}}>{[0,1,2].map(j=><div key={j} style={{width:7,height:7,background:"#3b82f6",borderRadius:"50%",animation:"pulse 1s infinite",animationDelay:`${j*0.2}s`}}/>)}</div></div></div>}
-              </div>
-              <div style={{padding:"10px 14px",borderTop:"1px solid #e2e8f0",display:"flex",gap:7}}>
-                <input value={inp} onChange={e=>setInp(e.target.value)} onKeyDown={e=>e.key==="Enter"&&!e.shiftKey&&sendMsg()} placeholder="질문하거나 수치를 요청하세요..."
-                  style={{flex:1,padding:"10px 13px",background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:9,color:"#1e293b",fontSize:13,outline:"none"}}/>
-                <button onClick={sendMsg} disabled={aiLoad} style={{padding:"10px 16px",background:aiLoad?"#cbd5e1":"linear-gradient(135deg,#3b82f6,#1d4ed8)",border:"none",borderRadius:9,color:"#fff",fontSize:13,fontWeight:600,cursor:"pointer"}}>전송</button>
-              </div>
-              <div style={{padding:"0 14px 10px",display:"flex",gap:5,flexWrap:"wrap"}}>
-                {["이 매물 투자 가치 분석해줘","담보대출 75%로 올리면?","리모델링 vs 신축 어떤 게 유리해?","리스크 요인 알려줘"].map(q=>(
-                  <button key={q} onClick={()=>setInp(q)} style={{padding:"4px 9px",background:"#f1f5f9",border:"1px solid #e2e8f0",borderRadius:18,color:"#64748b",fontSize:11,cursor:"pointer"}}>{q}</button>))}
               </div>
             </div>
           )}

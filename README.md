@@ -2,7 +2,7 @@
 
 빌딩 자금스케줄 AI 에이전트 — 상업용 빌딩 투자 분석 · 매물 관리.
 
-탭: 📊 자금스케줄 · 🏗️ 신축 규모검토 · 🏢 임대료개선 · 💬 AI 상담 · 📄 고객 보고서
+탭: 📊 자금스케줄 · 🏗️ 신축 규모검토 · 🏢 임대료개선 · 📄 고객 보고서
 
 ## 🏗️ 신축 규모검토
 
@@ -22,7 +22,6 @@
 
 | 이름 | 위치 | 설명 |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Vercel 프로젝트 설정 · 로컬 `.env.local` | AI 상담용 Anthropic 키. 서버 함수 `api/chat.mjs`에서만 사용 (브라우저에 노출 안 됨). 예전 이름 `VITE_ANTHROPIC_API_KEY`도 서버에서 읽음 |
 | `VWORLD_API_KEY` | Vercel 프로젝트 설정 · 로컬 `.env.local` | 브이월드 인증키 (빌드 때 페이지에 주입) |
 | `VWORLD_DOMAIN` | 동일 | 인증키에 등록한 서비스 URL (예: `https://building-fund-agent.vercel.app`, 로컬은 `http://localhost`). 비우면 현재 페이지 주소 |
 
