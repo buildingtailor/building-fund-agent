@@ -13,6 +13,7 @@ export default async function handler(req, res) {
   } catch (e) {
     res.setHeader('content-type', 'application/json; charset=utf-8');
     res.statusCode = e.status || 500;
-    res.end(JSON.stringify({ error: e.message }));
+    const msg = e.message === 'fetch failed' ? '브이월드 서버에 연결하지 못했습니다 (잠시 후 다시 시도)' : e.message;
+    res.end(JSON.stringify({ error: msg }));
   }
 }
