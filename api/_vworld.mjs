@@ -3,8 +3,18 @@
 async function vw(base, params, KEY, DOMAIN) {
   const u = new URL(base);
   for (const [k, v] of Object.entries({ key: KEY, domain: DOMAIN, format: 'json', ...params })) u.searchParams.set(k, v);
-  const res = await fetch(u, { signal: AbortSignal.timeout(15000) });
-  if (!res.ok) throw new Error(`브이월드 응답 오류 ${res.status}`);
+  const headers = { Referer: DOMAIN, 'User-Agent': 'Mozilla/5.0 (building-fund-agent)' };
+  let res = await fetch(u, { headers, signal: AbortSignal.timeout(15000) }).catch(e => ({ ok: false, status: 0, err: e }));
+  if (!res.ok) {
+    // https가 막히면 http로 한 번 더
+    const h = new URL(u); h.protocol = 'http:';
+    const r2 = await fetch(h, { headers, signal: AbortSignal.timeout(15000) }).catch(e => ({ ok: false, status: 0, err: e }));
+    if (r2.ok) res = r2;
+    else {
+      const body = res.text ? (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120) : String(res.err?.cause?.code || res.err?.message || '');
+      throw new Error(`브이월드 응답 오류 ${res.status}/${r2.status} (${u.pathname}) ${body}`);
+    }
+  }
   return res.json();
 }
 
